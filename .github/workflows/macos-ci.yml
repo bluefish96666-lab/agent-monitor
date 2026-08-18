@@ -33,4 +33,4 @@ jobs:
           bash scripts/test-local-ledger.sh
 
       - name: Build (auto-update disabled)
-        run: SU_FEED_URL= ./build.sh
+        run: SU_FEED_URL= bash build.sh
