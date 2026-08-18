@@ -253,6 +253,8 @@ How it compares with its neighbors:
 
 <sub>Based on each product's public materials as of July 2026 — corrections welcome via issue.</sub>
 
+Direction (not shipped yet): local token ledger from [Tokei](https://github.com/cclank/tokei); quota-board clarity from CodexBar. See [docs/roadmap.md](docs/roadmap.md).
+
 ## Privacy and safety
 
 - No Agent Monitor account is required.
