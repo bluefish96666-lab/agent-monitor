@@ -156,6 +156,7 @@
 "Refresh now" = "立即刷新";
 "Refreshing…" = "正在刷新…";
 "resets in %@" = "%@ 后重置";
+"in %@ · out %@ · cache %@ · %d%% hit" = "输入 %@ · 输出 %@ · 缓存 %@ · 命中 %d%%";
 "Resets in %@" = "%@ 后重置";
 "Language changed" = "语言已切换";
 "The new language applies now. A few date and number labels update after AgentIsland restarts." = "新语言立即生效；个别日期和数字标签会在 Agent Island 重启后更新";

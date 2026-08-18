@@ -11,7 +11,8 @@ namespace AgentIsland.Cost;
 public sealed class LogParseCache
 {
     private sealed record EventDto(
-        long Ts, string Model, long In, long Out, long Cc, long Cr);
+        long Ts, string Model, long In, long Out, long Cc, long Cr,
+        string? Dedup = null);
 
     private sealed record Entry(long MtimeTicks, long Size, List<EventDto> Events);
 
@@ -89,7 +90,8 @@ public sealed class LogParseCache
         dto.In,
         dto.Out,
         dto.Cc,
-        dto.Cr);
+        dto.Cr,
+        DedupKey: dto.Dedup);
 
     private static EventDto ToDto(TokenEvent tokenEvent) => new(
         tokenEvent.Timestamp.ToUnixTimeMilliseconds(),
@@ -97,7 +99,8 @@ public sealed class LogParseCache
         tokenEvent.InputTokens,
         tokenEvent.OutputTokens,
         tokenEvent.CacheCreationTokens,
-        tokenEvent.CacheReadTokens);
+        tokenEvent.CacheReadTokens,
+        tokenEvent.DedupKey);
 
     private void Load()
     {

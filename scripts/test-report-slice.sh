@@ -8,6 +8,7 @@ trap 'rm -rf "$tmpdir"' EXIT
 
 swiftc \
     Sources/Cost/TokenEvent.swift \
+    Sources/Cost/TokenSplit.swift \
     Sources/Cost/Pricing.swift \
     Sources/Cost/CostUsage.swift \
     Sources/Cost/CostBucketing.swift \

@@ -65,4 +65,20 @@ enum Duration {
         if seconds < 86400 { return "\(Int(seconds / 3600))h" }
         return "\(Int(seconds / 86400))d"
     }
+
+    /// Two-unit countdown for the usage-row reset caption: `2h 14m`,
+    /// `3d 5h`. Single-unit below an hour so a soon reset still reads `12m`.
+    static func countdown(_ seconds: TimeInterval) -> String {
+        let remaining = max(0, seconds)
+        if remaining < 60 { return "\(Int(remaining))s" }
+        if remaining < 3600 { return "\(Int(remaining / 60))m" }
+        if remaining < 86400 {
+            let hours = Int(remaining / 3600)
+            let minutes = Int(remaining.truncatingRemainder(dividingBy: 3600) / 60)
+            return minutes > 0 ? "\(hours)h \(minutes)m" : "\(hours)h"
+        }
+        let days = Int(remaining / 86400)
+        let hours = Int(remaining.truncatingRemainder(dividingBy: 86400) / 3600)
+        return hours > 0 ? "\(days)d \(hours)h" : "\(days)d"
+    }
 }

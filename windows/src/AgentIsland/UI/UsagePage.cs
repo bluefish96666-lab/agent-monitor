@@ -1,6 +1,7 @@
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
+using AgentIsland.Cost;
 using AgentIsland.Model;
 using AgentIsland.UI.Charts;
 using AgentIsland.UI.Theme;
@@ -110,6 +111,7 @@ public sealed class UsagePage : Border
         AntigravityUsageStore.Shared.PropertyChanged += onUpdate;
         GrokUsageStore.Shared.PropertyChanged += onUpdate;
         CursorUsageStore.Shared.PropertyChanged += onUpdate;
+        CostStore.Shared.PropertyChanged += onUpdate;
         Unloaded += (_, _) =>
         {
             UsageStore.Shared.PropertyChanged -= onUpdate;
@@ -118,6 +120,7 @@ public sealed class UsagePage : Border
             AntigravityUsageStore.Shared.PropertyChanged -= onUpdate;
             GrokUsageStore.Shared.PropertyChanged -= onUpdate;
             CursorUsageStore.Shared.PropertyChanged -= onUpdate;
+            CostStore.Shared.PropertyChanged -= onUpdate;
         };
         Update();
     }
@@ -203,7 +206,11 @@ public sealed class UsagePage : Border
         {
             var block = _blocks[provider];
             if (block.Visibility != Visibility.Visible) continue;
-            block.Update(UsageFor(provider), style);
+            var usage = UsageFor(provider);
+            var split = provider is DisplayProvider.Claude or DisplayProvider.Codex
+                ? CostStore.Shared.Summary(provider).UsageRowSplit(usage.SecondaryMissing)
+                : TokenSplit.Empty;
+            block.Update(usage, style, split);
         }
 
         // Keep a manual Claude auth escape hatch available whenever the
@@ -288,6 +295,7 @@ internal sealed class ProviderChartsBlock : StackPanel
 {
     private readonly ChartTile _primary;
     private readonly ChartTile _secondary;
+    private readonly TextBlock _split;
 
     internal ProviderChartsBlock(
         DisplayProvider provider,
@@ -311,13 +319,25 @@ internal sealed class ProviderChartsBlock : StackPanel
         tiles.Children.Add(_secondary);
 
         Children.Add(tiles);
+        _split = new TextBlock
+        {
+            FontFamily = IslandFonts.Ui,
+            FontSize = 10,
+            Foreground = IslandColors.Brush(IslandColors.White(0.42)),
+            HorizontalAlignment = HorizontalAlignment.Center,
+            TextAlignment = TextAlignment.Center,
+            TextTrimming = TextTrimming.CharacterEllipsis,
+            Margin = new Thickness(12, 4, 12, 0),
+            Visibility = Visibility.Collapsed,
+        };
+        Children.Add(_split);
         if (extra is not null)
         {
             Children.Add(extra);
         }
     }
 
-    internal void Update(AppUsage usage, ChartStyle style)
+    internal void Update(AppUsage usage, ChartStyle style, TokenSplit split = default)
     {
         _primary.Update(usage.FiveHour, style);
         _secondary.Update(usage.Weekly, style);
@@ -328,5 +348,15 @@ internal sealed class ProviderChartsBlock : StackPanel
         var single = usage.SecondaryMissing;
         _secondary.Visibility = single ? Visibility.Collapsed : Visibility.Visible;
         Grid.SetColumnSpan(_primary, single ? 3 : 1);
+
+        if (split.IsEmpty)
+        {
+            _split.Visibility = Visibility.Collapsed;
+        }
+        else
+        {
+            _split.Text = split.Caption();
+            _split.Visibility = Visibility.Visible;
+        }
     }
 }

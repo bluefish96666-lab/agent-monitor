@@ -18,13 +18,21 @@ public sealed record ProviderCostSummary(
     IReadOnlyList<ModelSpend> WeeklyModels,           // rolling 7d, billable desc
     IReadOnlyList<ModelSpend> MonthModels,            // calendar month, billable desc
     IReadOnlyList<DailyTokenBucket> DailyHistory,     // Jan 1 -> today
-    IReadOnlyList<string> UnknownModels)
+    IReadOnlyList<string> UnknownModels,
+    TokenSplit TodaySplit = default,
+    TokenSplit RecentSplit = default,
+    TokenSplit WeekSplit = default)
 {
     public static ProviderCostSummary Empty { get; } = new(
         0, 0, 0, 0, 0, 0,
         new double[24], Array.Empty<double>(),
         Array.Empty<ModelSpend>(), Array.Empty<ModelSpend>(), Array.Empty<ModelSpend>(),
         Array.Empty<DailyTokenBucket>(), Array.Empty<string>());
+
+    public TokenSplit UsageRowSplit(bool secondaryMissing) =>
+        secondaryMissing
+            ? (WeekSplit.IsEmpty ? TodaySplit : WeekSplit)
+            : (RecentSplit.IsEmpty ? TodaySplit : RecentSplit);
 }
 
 /// One report period's aggregation: per-day buckets, total dollars, and
@@ -114,6 +122,9 @@ public static class CostSummarizer
         var month = new Dictionary<string, (long Tokens, long Billable, double Dollars)>(StringComparer.OrdinalIgnoreCase);
         var history = new Dictionary<DateTime, (long Tokens, long Billable, double Dollars)>();
         var unknown = new SortedSet<string>(StringComparer.OrdinalIgnoreCase);
+        var todaySplit = TokenSplit.Empty;
+        var recentSplit = TokenSplit.Empty;
+        var weekSplit = TokenSplit.Empty;
 
         foreach (var tokenEvent in events)
         {
@@ -129,6 +140,7 @@ public static class CostSummarizer
                 todayTokens += tokenEvent.WireTokens;
                 todayBillable += tokenEvent.BillableTokens;
                 hourly[Math.Clamp(local.Hour, 0, 23)] += dollars;
+                todaySplit = todaySplit.Add(tokenEvent);
             }
             if (local >= monthStart)
             {
@@ -138,8 +150,16 @@ public static class CostSummarizer
                 daily[Math.Clamp(local.Day - 1, 0, daily.Length - 1)] += dollars;
                 Accumulate(month, model, tokenEvent, dollars);
             }
-            if (local >= fiveHoursAgo) Accumulate(recent, model, tokenEvent, dollars);
-            if (local >= sevenDaysAgo) Accumulate(weekly, model, tokenEvent, dollars);
+            if (local >= fiveHoursAgo)
+            {
+                Accumulate(recent, model, tokenEvent, dollars);
+                recentSplit = recentSplit.Add(tokenEvent);
+            }
+            if (local >= sevenDaysAgo)
+            {
+                Accumulate(weekly, model, tokenEvent, dollars);
+                weekSplit = weekSplit.Add(tokenEvent);
+            }
 
             var day = local.Date;
             history.TryGetValue(day, out var bucket);
@@ -176,7 +196,8 @@ public static class CostSummarizer
             monthDollars, monthTokens, monthBillable,
             todaySeries, monthSeries,
             ToSpendList(recent), ToSpendList(weekly), ToSpendList(month),
-            dailyHistory, unknown.ToList());
+            dailyHistory, unknown.ToList(),
+            todaySplit, recentSplit, weekSplit);
     }
 
     private static void Accumulate(

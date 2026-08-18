@@ -1,13 +1,17 @@
 import Foundation
 
 /// Walks the local Claude Code session JSONL files and emits TokenEvents for
-/// every assistant message that recorded usage. Mirrors ccusage's data path:
+/// every assistant message that recorded usage. Paths match Tokei / ccusage:
 ///   - reads from ~/.claude/projects/**/*.jsonl AND ~/.config/claude/projects/**/*.jsonl
 ///   - honors CLAUDE_CONFIG_DIR (comma-separated) when set
-///   - dedupes by `messageId:requestId`
+///   - dedupes by `message.id` (Tokei). The same assistant turn is rewritten
+///     into parent + subagent transcripts; message-id collapse is what
+///     keeps that from double-counting. `requestId` is a fallback when the
+///     message has no id (older / partial lines).
 ///   - skips synthetic placeholder models
 ///
 /// Per-file parse results are memoized in `~/Library/Caches/.../claude-parse-cache.v1.json`
+/// (`cacheVersion` 2: message-id dedup).
 /// keyed by (path, mtime, size). Between two 5/15/30-minute polls almost no
 /// file has changed, so the steady-state refresh skips the JSONL scan entirely
 /// and only walks the events list to dedup + filter by cutoff.
@@ -43,6 +47,29 @@ enum ClaudeLogReader {
                 ))
             }
         )
+        return out
+    }
+
+    /// Parse one transcript and apply the same message-id dedup `scan()` uses.
+    /// Bypasses the on-disk parse cache so tests can feed fixtures.
+    static func parseFileForTests(at url: URL) -> [TokenEvent] {
+        var seen = Set<String>()
+        var out: [TokenEvent] = []
+        for ev in parseFile(at: url) {
+            if !ev.dedupKey.isEmpty {
+                if seen.contains(ev.dedupKey) { continue }
+                seen.insert(ev.dedupKey)
+            }
+            out.append(TokenEvent(
+                provider: .claude,
+                timestamp: ev.timestamp,
+                model: ev.model,
+                inputTokens: ev.inputTokens,
+                outputTokens: ev.outputTokens,
+                cacheCreationTokens: ev.cacheCreationTokens,
+                cacheReadTokens: ev.cacheReadTokens
+            ))
+        }
         return out
     }
 
@@ -113,12 +140,18 @@ enum ClaudeLogReader {
         let messageId = message["id"] as? String ?? ""
         let requestId = raw["requestId"] as? String ?? ""
 
-        // ccusage requires BOTH IDs for dedup; entries missing either
-        // are processed without dedup. Match that behavior so a partial
-        // log doesn't silently drop turns.
-        let dedupKey = (messageId.isEmpty || requestId.isEmpty)
-            ? ""
-            : "\(messageId):\(requestId)"
+        // Tokei: message.id is the stable API-turn identity across parent
+        // and subagent copies. requestId is only a fallback for lines that
+        // never got a message id — requiring both (ccusage) would let the
+        // same message through twice when one copy omitted requestId.
+        let dedupKey: String
+        if !messageId.isEmpty {
+            dedupKey = messageId
+        } else if !requestId.isEmpty {
+            dedupKey = "request:\(requestId)"
+        } else {
+            dedupKey = ""
+        }
 
         let timestampString = raw["timestamp"] as? String ?? ""
         let timestamp = formatter.date(from: timestampString)
@@ -147,7 +180,8 @@ enum ClaudeLogReader {
     // MARK: - Per-file cache
 
     /// Bump on any breaking change to `CachedEvent` to force a clean re-parse.
-    private static let cacheVersion = 1
+    /// v2: dedup key is message.id (Tokei), not messageId:requestId.
+    private static let cacheVersion = 2
 
     private struct CachedEvent: Codable {
         let timestamp: Date

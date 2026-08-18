@@ -11,7 +11,8 @@ public sealed record TokenEvent(
     long OutputTokens,
     long CacheCreationTokens,
     long CacheReadTokens,
-    double? SelfReportedCostUSD = null)
+    double? SelfReportedCostUSD = null,
+    string? DedupKey = null)
 {
     /// ccusage parity: everything that crossed the wire.
     public long WireTokens => InputTokens + OutputTokens + CacheCreationTokens + CacheReadTokens;

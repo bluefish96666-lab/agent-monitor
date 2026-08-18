@@ -1,3 +1,5 @@
+using AgentIsland.Core;
+
 namespace AgentIsland.Cost;
 
 /// Hardcoded price table (USD per million tokens), mirroring LiteLLM's
@@ -10,7 +12,7 @@ public static class Pricing
 {
     public static readonly DateOnly SnapshotDate = new(2026, 8, 13);
 
-    private sealed record Price(double Input, double Output, double CacheCreation, double CacheRead);
+    internal sealed record Price(double Input, double Output, double CacheCreation, double CacheRead);
 
     private static readonly Dictionary<string, Price> Table = new(StringComparer.OrdinalIgnoreCase)
     {
@@ -58,16 +60,91 @@ public static class Pricing
         ["deepseek-reasoner"] = new(0.14, 0.28, 0, 0.0028),
     };
 
+    /// Optional local overrides. Tokei-compatible `{ "models": { "id": {
+    /// "in", "out", "cache_read", "cache_write" } } }`. Looked up from
+    /// AGENTISLAND_PRICING_OVERRIDES, then
+    /// %USERPROFILE%\.config\agentisland\pricing_overrides.json, then
+    /// %APPDATA%\AgentIsland\pricing_overrides.json.
+    private static readonly Dictionary<string, Price> Overrides = LoadOverrides();
+
     public static double Cost(TokenEvent tokenEvent)
     {
-        if (!Table.TryGetValue(CanonicalModelName(tokenEvent.Model), out var price)) return 0;
+        var name = CanonicalModelName(tokenEvent.Model);
+        if (!Overrides.TryGetValue(name, out var price) && !Table.TryGetValue(name, out price))
+        {
+            return 0;
+        }
         return (tokenEvent.InputTokens * price.Input
                 + tokenEvent.OutputTokens * price.Output
                 + tokenEvent.CacheCreationTokens * price.CacheCreation
                 + tokenEvent.CacheReadTokens * price.CacheRead) / 1_000_000.0;
     }
 
-    public static bool IsKnown(string model) => Table.ContainsKey(CanonicalModelName(model));
+    public static bool IsKnown(string model)
+    {
+        var name = CanonicalModelName(model);
+        return Overrides.ContainsKey(name) || Table.ContainsKey(name);
+    }
+
+    internal static Dictionary<string, Price> ParseOverrides(string json)
+    {
+        using var doc = System.Text.Json.JsonDocument.Parse(json);
+        var root = doc.RootElement;
+        var models = root.TryGetProperty("models", out var modelsEl)
+            && modelsEl.ValueKind == System.Text.Json.JsonValueKind.Object
+            ? modelsEl
+            : root;
+        var parsed = new Dictionary<string, Price>(StringComparer.OrdinalIgnoreCase);
+        if (models.ValueKind != System.Text.Json.JsonValueKind.Object) return parsed;
+        foreach (var entry in models.EnumerateObject())
+        {
+            if (entry.Value.ValueKind != System.Text.Json.JsonValueKind.Object) continue;
+            var row = entry.Value;
+            var input = ReadRate(row, "in") ?? ReadRate(row, "input");
+            var output = ReadRate(row, "out") ?? ReadRate(row, "output");
+            if (input is null || output is null) continue;
+            var cacheRead = ReadRate(row, "cache_read") ?? ReadRate(row, "cacheRead") ?? 0;
+            var cacheWrite = ReadRate(row, "cache_write")
+                ?? ReadRate(row, "cacheCreation")
+                ?? ReadRate(row, "cache_creation")
+                ?? input.Value;
+            parsed[CanonicalModelName(entry.Name)] = new(input.Value, output.Value, cacheWrite, cacheRead);
+        }
+        return parsed;
+    }
+
+    private static double? ReadRate(System.Text.Json.JsonElement row, string key)
+    {
+        if (!row.TryGetProperty(key, out var value)) return null;
+        return value.ValueKind == System.Text.Json.JsonValueKind.Number ? value.GetDouble() : null;
+    }
+
+    private static Dictionary<string, Price> LoadOverrides()
+    {
+        foreach (var path in OverridePaths())
+        {
+            try
+            {
+                if (!File.Exists(path)) continue;
+                var parsed = ParseOverrides(File.ReadAllText(path));
+                if (parsed.Count > 0) return parsed;
+            }
+            catch
+            {
+            }
+        }
+        return new Dictionary<string, Price>(StringComparer.OrdinalIgnoreCase);
+    }
+
+    internal static IEnumerable<string> OverridePaths()
+    {
+        var env = Environment.GetEnvironmentVariable("AGENTISLAND_PRICING_OVERRIDES");
+        if (!string.IsNullOrWhiteSpace(env)) yield return env;
+        yield return Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),
+            ".config", "agentisland", "pricing_overrides.json");
+        yield return Path.Combine(IslandPaths.AppSupportDir, "pricing_overrides.json");
+    }
 
     /// Date-suffixed model ids ("claude-haiku-4-5-20251001") strip to their
     /// base form: the suffix is a dash followed by exactly 8 digits.
