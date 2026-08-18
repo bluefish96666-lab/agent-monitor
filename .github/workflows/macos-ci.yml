@@ -26,9 +26,11 @@ jobs:
 
       - name: Unit suites
         run: |
-          ./scripts/test-usage-cache.sh
-          ./scripts/test-session-turn-state.sh
-          ./scripts/test-reminder-delivery-key.sh
+          bash scripts/test-usage-cache.sh
+          bash scripts/test-session-turn-state.sh
+          bash scripts/test-reminder-delivery-key.sh
+          bash scripts/test-report-slice.sh
+          bash scripts/test-local-ledger.sh
 
       - name: Build (auto-update disabled)
         run: SU_FEED_URL= ./build.sh
