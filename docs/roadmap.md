@@ -1,36 +1,56 @@
-# Agent Island Roadmap
+# Agent Island 路线图
 
-Agent Island is focused on one job first: keep Claude Code and Codex status visible, then bring you back when a run needs input. Website: [agent-island.dev](https://agent-island.dev).
+一句话：一个本机状态条，先告诉你 agent 在不在干活、轮到你没有；额度、成本和项目账本挂在同一块岛上。不是 CodexBar 那种 59 家供应商仪表盘。
 
-## Shipping now
+网站：[agent-island.dev](https://agent-island.dev)
 
-- Native macOS top-bar companion for Claude Code, Claude Desktop, Codex CLI, and the Codex app.
-- One app, native on both platforms: SwiftUI on macOS, WPF on Windows ([windows/](../windows/)), same detection engine.
-- Turn alarms when a background run finishes and needs your reply.
-- Live provider logo states: working, idle, your turn, and needs attention.
-- Claude and Codex usage, reset windows, and cost pages — plus Codex reset-card tracking.
-- Weekly & monthly report cards with island ranks: your tokens, API value, and model mix as a shareable image, rendered locally.
-- Visual modes with glow color choices, plus a solo layout for single-subscription machines.
-- English and Simplified Chinese.
-- Notch-style and compact top-bar layouts, so both notched and non-notched Macs can use it.
+## 产品方向（2026-08-18 合并）
 
-## Near term
+宿主是本仓库（agent-monitor / Agent Island）。[Tokei](https://github.com/cclank/tokei) 并进来当本机账本。[CodexBar](https://github.com/steipete/CodexBar) 只抄额度看板的清晰度，不跟它拼供应商数量。三个仓库的 git 历史不合并。
 
-- Keep tightening the turn alarm and deep-link flow across Claude Desktop, Claude Code CLI, Codex CLI, and the Codex app.
-- Improve onboarding for first-time users: permissions, login state, and "why am I seeing this state?" explanations.
-- Add clearer public examples for non-notched Macs, external displays, iMac, Mac mini, and older MacBooks.
-- Improve release notes, issue templates, and contributor docs so bugs are easier to reproduce.
+冲突怎么判：状态和闹钟 > 额度准确性 > 供应商数量 > 好看的回顾页。对 CodexBar，我们做「正在跑的那几个 agent」，他们做「所有账单」。对 Tokei，我们做「叫你回来」，他们做「事后算账」；账本算法可以学，产品语气用岛。
 
-## Planned later
+## 现在已经有的
 
-- More agent/provider integrations only after Claude and Codex are reliable enough for daily use.
-- More install paths if the project gets enough demand.
+- 本机顶部条：Claude Code、Claude Desktop、Codex CLI、Codex 应用，以及 Antigravity、Grok、Cursor 的 live 状态（干活 / 闲 / 轮到你 / 要处理）。
+- 一套检测引擎，两边原生：macOS 13+ SwiftUI，Windows 10/11 WPF（[windows/](../windows/)）。
+- Your-turn 闹钟：弹窗、系统通知、声音、排队；已经在看这个会话时先按住。
+- 用量、重置窗口、成本页，加上 Codex 重置卡和多账号停放、额度用尽换号。
+- 本机渲染的周报 / 月报卡和岛内段位。
+- 光效、单订阅布局、刘海 / 紧凑顶栏；英文和简体中文。
+- 本机优先：无 Agent Monitor 账号，无产品遥测。
 
-## Non-goals for now
+## P0 文档（本轮）
 
-- A large agent dashboard.
-- iOS support.
-- Cloud sync or telemetry.
-- Running user code on a remote server.
+- 路线图改成「状态伴侣 + 本机账本」。
+- README 标明：token 账本学 Tokei，额度看板学 CodexBar。
+- 不开功能 PR，不并仓库。
 
-Everything should stay local-first and understandable: Agent Island reads local session files, shows local state, and uses the credentials already on your machine.
+## P1 下一刀产品（先五个 agent）
+
+- 每个 provider 同一行同时有：状态灯、额度窗、重置倒计时、token 拆分（输入 / 输出 / 缓存 / 命中率）。
+- Claude / Codex 先接本地 jsonl，路径对齐 Tokei。
+- 内置价表，允许 `pricing_overrides.json`。
+- 菜单栏三档密度：双额度 / 单额度 / 仅图标。
+- Windows 跟到和 macOS 同一条数据模型，不再停在落后的 1.7.1。
+- 继续收紧闹钟和 deep-link（Claude Desktop / Claude Code CLI / Codex CLI / Codex 应用），以及首次权限、登录态、「为什么是这个状态」的说明。
+
+## P2 再谈广度
+
+- 热力图、项目页、年度回顾：交互学 Tokei，数据来自 P1。
+- 新 agent 一个一个加：Gemini CLI、Hermes、Pi、Qwen、OpenCode。现有五个稳了再加。
+- 供应商事故徽章、额度用尽闹钟打磨。
+- 久坐提醒最后做，不是主线。
+- 安装渠道按需求再加。
+
+## 故意不做
+
+- iOS。
+- 云同步、产品遥测。Tokei 的 Git 多设备同步先不做。
+- 大号 agent 控制台（用量图可以，指挥舱不行）。
+- 把三个仓库合成一份 git 历史。
+- 在 Claude + Codex 还不够稳之前扩 Gemini / Hermes / Pi / Qwen。
+- 59 家供应商、远端 cookie 全家桶、Widget / Linux CLI（以后再说）。
+- 在用户机器上远程跑代码。
+
+一切保持本机、可读：读本地会话文件，显示本地状态，用机器上已有的凭据。
