@@ -10,6 +10,7 @@ cd "$(dirname "$0")/.."
 ./scripts/test-session-turn-state.sh
 ./scripts/test-reminder-delivery-key.sh
 ./scripts/test-report-slice.sh
+./scripts/test-local-ledger.sh
 ./scripts/test-grok-parsing.sh
 ./scripts/test-antigravity-parsing.sh
 ./scripts/test-cursor-parsing.sh

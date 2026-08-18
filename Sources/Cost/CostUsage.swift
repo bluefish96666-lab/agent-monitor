@@ -92,6 +92,23 @@ struct ProviderCost {
     /// Calendar-local daily history, oldest first, with today included as
     /// the final bucket. Powers the overview contribution grid ranges.
     var dailyTokens: [DailyTokenBucket] = []
+    /// Local-ledger token split for the usage row (input / output / cache /
+    /// hit rate). `recentSplit` tracks the rolling 5h window (Claude's
+    /// primary tile); `weekSplit` tracks the calendar week (Codex's
+    /// weekly-only tile); `todaySplit` is the cold-start fallback.
+    var todaySplit: TokenSplit = .empty
+    var recentSplit: TokenSplit = .empty
+    var weekSplit: TokenSplit = .empty
+
+    /// Split shown on the usage row next to quota / reset. Weekly-only
+    /// providers (Codex since July 2026) use the week ledger; everyone
+    /// else uses the 5h window that matches the primary tile.
+    func usageRowSplit(secondaryMissing: Bool) -> TokenSplit {
+        if secondaryMissing {
+            return weekSplit.isEmpty ? todaySplit : weekSplit
+        }
+        return recentSplit.isEmpty ? todaySplit : recentSplit
+    }
 
     static let empty = ProviderCost(
         today: CostWindow(

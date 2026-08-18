@@ -60,6 +60,9 @@ enum CostSummary {
         var monthTokensByModel: [String: Int] = [:]
         var monthWireByModel: [String: Int] = [:]
         var monthDollarsByModel: [String: Double] = [:]
+        var todaySplit = TokenSplit.empty
+        var recentSplit = TokenSplit.empty
+        var weekSplit = TokenSplit.empty
 
         // Drop events older than every window's start. Using `min(...)`
         // matters here because the rolling 7-day window straddles month
@@ -121,6 +124,7 @@ enum CostSummary {
 
             // Today is a strict subset of month
             if event.timestamp >= startOfDay {
+                todaySplit.add(event)
                 todayDollars += cost
                 todayTokens += tokens
                 todayBillable += billable
@@ -133,6 +137,7 @@ enum CostSummary {
             // month (when month is short). Compute canonical name once and
             // reuse for the 5h slice to avoid double work.
             if event.timestamp >= weekStart {
+                weekSplit.add(event)
                 let canon = Pricing.canonicalModelName(event.model)
                 if billable > 0 {
                     weekTokensByModel[canon, default: 0] += billable
@@ -148,6 +153,7 @@ enum CostSummary {
 
                 // 5h rolling window slice — strict subset of weekly.
                 if event.timestamp >= recentStart {
+                    recentSplit.add(event)
                     if billable > 0 {
                         recentTokensByModel[canon, default: 0] += billable
                     }
@@ -204,7 +210,10 @@ enum CostSummary {
                 tokens: historyTokenBuckets,
                 billableTokens: historyBillableBuckets,
                 calendar: cal
-            )
+            ),
+            todaySplit: todaySplit,
+            recentSplit: recentSplit,
+            weekSplit: weekSplit
         )
     }
 

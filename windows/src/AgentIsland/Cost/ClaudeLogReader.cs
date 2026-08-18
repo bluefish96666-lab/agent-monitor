@@ -4,12 +4,13 @@ using AgentIsland.Core;
 namespace AgentIsland.Cost;
 
 /// Reconstructs Claude Code spend from the assistant events in the local
-/// project transcripts. Dedup key is messageId:requestId (one API response
-/// can be re-written across lines); synthetic placeholder models and
-/// zero-token bookkeeping lines are skipped.
+/// project transcripts. Dedup key is message.id (Tokei) so a parent
+/// transcript and its subagent copy of the same turn count once;
+/// requestId is a fallback when the message has no id. Synthetic
+/// placeholder models and zero-token bookkeeping lines are skipped.
 public static class ClaudeLogReader
 {
-    private static readonly LogParseCache Cache = new(TriggerTool.Claude, "claude-parse-cache.v1.json");
+    private static readonly LogParseCache Cache = new(TriggerTool.Claude, "claude-parse-cache.v2.json");
 
     public static List<TokenEvent> Scan(int lookbackDays)
     {
@@ -61,13 +62,14 @@ public static class ClaudeLogReader
 
                 var messageId = Jsonl.GetString(message, "id");
                 var requestId = Jsonl.GetString(root, "requestId");
-                var dedupKey = messageId is { Length: > 0 } && requestId is { Length: > 0 }
-                    ? $"{messageId}:{requestId}"
-                    : null;
+                string? dedupKey = messageId is { Length: > 0 }
+                    ? messageId
+                    : requestId is { Length: > 0 } ? $"request:{requestId}" : null;
 
                 output.Add((new TokenEvent(
                     TriggerTool.Claude, timestamp, model,
-                    input, outputTokens, cacheCreation, cacheRead), dedupKey));
+                    input, outputTokens, cacheCreation, cacheRead,
+                    DedupKey: dedupKey), dedupKey));
             }
         }
         catch
@@ -92,21 +94,27 @@ public static class ClaudeLogReader
         return output;
     }
 
-    /// Cross-file dedup: a resumed session re-writes prior assistant events
-    /// into the new transcript. Key on message id embedded in the event via
-    /// timestamp+model+token shape when ids were absent.
+    /// Cross-file dedup: a resumed or subagent transcript re-writes prior
+    /// assistant events. Prefer the Tokei message-id key; fall back to
+    /// timestamp+model+token shape when the line had no id.
     private static List<TokenEvent> Deduplicate(List<TokenEvent> events)
     {
         var seen = new HashSet<string>(StringComparer.Ordinal);
         var output = new List<TokenEvent>(events.Count);
         foreach (var tokenEvent in events)
         {
-            var key = $"{tokenEvent.Timestamp.ToUnixTimeMilliseconds()}|{tokenEvent.Model}|" +
-                      $"{tokenEvent.InputTokens}|{tokenEvent.OutputTokens}|" +
-                      $"{tokenEvent.CacheCreationTokens}|{tokenEvent.CacheReadTokens}";
+            var key = tokenEvent.DedupKey is { Length: > 0 } id
+                ? id
+                : $"{tokenEvent.Timestamp.ToUnixTimeMilliseconds()}|{tokenEvent.Model}|" +
+                  $"{tokenEvent.InputTokens}|{tokenEvent.OutputTokens}|" +
+                  $"{tokenEvent.CacheCreationTokens}|{tokenEvent.CacheReadTokens}";
             if (!seen.Add(key)) continue;
             output.Add(tokenEvent);
         }
         return output;
     }
+
+    /// Test hook: parse one file and apply the same message-id dedup Scan uses.
+    internal static List<TokenEvent> ParseFileForTests(string path) =>
+        Deduplicate(ParseFile(path));
 }

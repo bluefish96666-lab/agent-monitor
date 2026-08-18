@@ -209,9 +209,19 @@ enum Pricing {
     /// it only affects sonnet-4-5 with the 1M flag and is rarely hit in
     /// Claude Code workflows. ccusage's per-bucket threshold check would
     /// disagree with Anthropic's per-position-in-context billing anyway.
+    /// Optional local overrides. Tokei-compatible shape:
+    ///   { "models": { "claude-sonnet-5": { "in": 3, "out": 15,
+    ///       "cache_read": 0.3, "cache_write": 3.75 } } }
+    /// `in`/`out`/`cache_read`/`cache_write` or `input`/`output`/
+    /// `cacheRead`/`cacheCreation` are accepted. Looked up from
+    /// `$AGENTISLAND_PRICING_OVERRIDES`, then
+    /// `~/.config/agentisland/pricing_overrides.json`, then
+    /// `~/Library/Application Support/AgentIsland/pricing_overrides.json`.
+    private static let overrides: [String: Rates] = loadOverrides()
+
     static func cost(for event: TokenEvent) -> Double {
         let lookup = canonicalModel(event.model)
-        guard let rates = table[lookup] else { return 0 }
+        guard let rates = overrides[lookup] ?? table[lookup] else { return 0 }
 
         let input = Double(event.inputTokens) / 1_000_000 * rates.inputPerMillion
         let output = Double(event.outputTokens) / 1_000_000 * rates.outputPerMillion
@@ -225,7 +235,76 @@ enum Pricing {
     /// Lets callers warn the user about unpriced spend without re-implementing
     /// the canonical-name stripping logic.
     static func isKnown(_ rawModel: String) -> Bool {
-        table[canonicalModel(rawModel)] != nil
+        let name = canonicalModel(rawModel)
+        return overrides[name] != nil || table[name] != nil
+    }
+
+    static func overridePaths() -> [URL] {
+        var paths: [URL] = []
+        if let env = ProcessInfo.processInfo.environment["AGENTISLAND_PRICING_OVERRIDES"],
+           !env.isEmpty {
+            paths.append(URL(fileURLWithPath: env))
+        }
+        let home = FileManager.default.homeDirectoryForCurrentUser
+        paths.append(home.appendingPathComponent(
+            ".config/agentisland/pricing_overrides.json"))
+        if let support = FileManager.default.urls(
+            for: .applicationSupportDirectory, in: .userDomainMask
+        ).first {
+            paths.append(
+                support.appendingPathComponent("AgentIsland/pricing_overrides.json")
+            )
+        }
+        return paths
+    }
+
+    private static func loadOverrides() -> [String: Rates] {
+        for url in overridePaths() {
+            guard FileManager.default.isReadableFile(atPath: url.path),
+                  let data = try? Data(contentsOf: url),
+                  let raw = try? JSONSerialization.jsonObject(with: data)
+            else { continue }
+            let parsed = parseOverrides(raw)
+            if !parsed.isEmpty { return parsed }
+        }
+        return [:]
+    }
+
+    /// Visible for tests: parse a Tokei-shaped overrides document.
+    static func parseOverrides(_ raw: Any) -> [String: Rates] {
+        let root: [String: Any]
+        if let object = raw as? [String: Any] {
+            root = object
+        } else {
+            return [:]
+        }
+        let models = (root["models"] as? [String: Any]) ?? root
+        var out: [String: Rates] = [:]
+        for (name, value) in models {
+            guard let rates = value as? [String: Any] else { continue }
+            let input = number(rates, "in") ?? number(rates, "input")
+            let output = number(rates, "out") ?? number(rates, "output")
+            guard let input, let output else { continue }
+            let cacheRead = number(rates, "cache_read") ?? number(rates, "cacheRead") ?? 0
+            let cacheWrite = number(rates, "cache_write")
+                ?? number(rates, "cacheCreation")
+                ?? number(rates, "cache_creation")
+                ?? input
+            out[canonicalModel(name)] = Rates(
+                inputPerMillion: input,
+                outputPerMillion: output,
+                cacheCreationPerMillion: cacheWrite,
+                cacheReadPerMillion: cacheRead
+            )
+        }
+        return out
+    }
+
+    private static func number(_ object: [String: Any], _ key: String) -> Double? {
+        if let value = object[key] as? Double { return value }
+        if let value = object[key] as? Int { return Double(value) }
+        if let value = object[key] as? NSNumber { return value.doubleValue }
+        return nil
     }
 
     /// Calendar days between `snapshotDate` and now (UTC). Returns 0 if the

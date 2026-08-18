@@ -131,7 +131,9 @@ Agent Monitor mirrors local session activity from Claude Code, Claude Desktop, C
 
 Choose up to two compact-island slots from Claude, Codex, Antigravity, Grok, and Cursor. Live session state (working / stalled / your turn) covers all five; every selected provider keeps a full usage row with model or product breakdowns on hover and a click-through to its official page. Compatible local sign-in is required; no detected login means no slot or row.
 
-Cost, calendar, and report summaries are calculated locally from session records. Provider quota and reset data comes from provider-owned endpoints through the local credential store.
+Cost, calendar, and report summaries are calculated locally from session records. Provider quota and reset data comes from provider-owned endpoints through the local credential store. Claude Code and Codex CLI also show a local token split on that same usage row — input / output / cache / hit rate — parsed from `~/.claude/projects/**/*.jsonl` and `~/.codex/sessions/**/rollout-*.jsonl`, with Tokei-style message-id and fork/rollout dedup.
+
+Optional local rates: drop a Tokei-shaped `pricing_overrides.json` at `~/.config/agentisland/pricing_overrides.json` (or set `AGENTISLAND_PRICING_OVERRIDES`). The bundled table already covers the Claude and Codex models the ledger expects.
 
 Codex machines with more than one account can park each login under a name and switch from the provider menu — with an opt-in auto-switch that rotates to the next parked account when the active quota reads exhausted, driven by real usage numbers.
 
@@ -253,7 +255,7 @@ How it compares with its neighbors:
 
 <sub>Based on each product's public materials as of July 2026 — corrections welcome via issue.</sub>
 
-Direction (not shipped yet): local token ledger from [Tokei](https://github.com/cclank/tokei); quota-board clarity from CodexBar. See [docs/roadmap.md](docs/roadmap.md).
+Shipped for Claude and Codex: local token ledger math from [Tokei](https://github.com/cclank/tokei) (jsonl parse + message-id / fork dedup) on the usage row, with quota-board clarity from CodexBar. Not shipped: heatmap, project page, Wrapped, three menu-bar density modes, or extra providers. See [docs/roadmap.md](docs/roadmap.md).
 
 ## Privacy and safety
 

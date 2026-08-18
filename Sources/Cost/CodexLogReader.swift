@@ -50,6 +50,22 @@ enum CodexLogReader {
         return out
     }
 
+    /// Parse one rollout file through the v3 fork/watermark pass. Bypasses
+    /// the on-disk parse cache so tests can feed fixtures.
+    static func parseFileForTests(at url: URL) -> [TokenEvent] {
+        parseFile(at: url).map { ev in
+            TokenEvent(
+                provider: .codex,
+                timestamp: ev.timestamp,
+                model: ev.model,
+                inputTokens: ev.inputTokens,
+                outputTokens: ev.outputTokens,
+                cacheCreationTokens: 0,
+                cacheReadTokens: ev.cacheReadTokens
+            )
+        }
+    }
+
     private static func sessionsRoot() -> URL {
         codexHome().appendingPathComponent("sessions", isDirectory: true)
     }

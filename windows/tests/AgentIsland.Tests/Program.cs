@@ -82,6 +82,7 @@ public static class Program
             UsageExhaustionAlarmTests.RunAll();
             SoloCenterLayoutTests.RunAll();
             CodexReplayGuardTests.RunAll();
+            LocalLedgerTests.RunAll();
             UpdateCheckerTests.RunAll();
             UsageCachePolicyTests.RunAll();
             ReminderDeliveryKeyTests.RunAll();

@@ -14,6 +14,7 @@ struct UsageView: View {
     @ObservedObject private var store = UsageStore.shared
     @ObservedObject private var pref = StylePref.shared
     @ObservedObject private var visibility = ProviderVisibilityStore.shared
+    @ObservedObject private var costStore = CostStore.shared
 
     private var style: ChartStyle { pref.style }
 
@@ -60,10 +61,14 @@ struct UsageView: View {
         switch provider {
         case .claude:
             ChartsBlock(color: IslandColor.claude, usage: store.claude,
-                        showsClaudeReauth: true, style: style, seed: seed)
+                        showsClaudeReauth: true, style: style, seed: seed,
+                        tokenSplit: costStore.claude.usageRowSplit(
+                            secondaryMissing: store.claude.secondaryMissing))
         case .codex:
             ChartsBlock(color: IslandColor.codex, usage: store.codex,
-                        style: style, seed: seed)
+                        style: style, seed: seed,
+                        tokenSplit: costStore.codex.usageRowSplit(
+                            secondaryMissing: store.codex.secondaryMissing))
         case .antigravity, .grok, .cursor, .pi:
             ChartsBlock(color: provider.brandColor, usage: guestUsage(provider),
                         style: style, seed: seed)
@@ -166,6 +171,7 @@ struct ChartsBlock: View {
     var showsClaudeReauth = false
     let style: ChartStyle
     let seed: Int
+    var tokenSplit: TokenSplit = .empty
 
     /// Keep a manual Claude auth escape hatch available whenever the Claude
     /// usage fetch is unhealthy. `rate limited` is not fixed by re-login, but
@@ -174,6 +180,16 @@ struct ChartsBlock: View {
     private var shouldOfferClaudeReauth: Bool {
         guard showsClaudeReauth, ClaudeCredentials.canPromptReauth() else { return false }
         return usage.fiveHour.error != nil || usage.weekly.error != nil
+    }
+
+    static func splitCaption(_ split: TokenSplit) -> String {
+        L10n.tr(
+            "in %@ · out %@ · cache %@ · %d%% hit",
+            TokenSplit.compact(split.inputTokens),
+            TokenSplit.compact(split.outputTokens),
+            TokenSplit.compact(split.cacheTokens),
+            split.hitPercent
+        )
     }
 
     /// Speak the window the provider actually meters: 5h, weekly, a daily
@@ -204,6 +220,16 @@ struct ChartsBlock: View {
                     ChartTile(style: style, color: color, labelKey: "week",
                               window: usage.weekly, seed: seed + 1)
                 }
+            }
+            if !tokenSplit.isEmpty {
+                Text(Self.splitCaption(tokenSplit))
+                    .font(Typography.caption)
+                    .foregroundStyle(.white.opacity(0.42))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.72)
+                    .allowsTightening(true)
+                    .frame(maxWidth: .infinity, alignment: .center)
+                    .accessibilityLabel(Self.splitCaption(tokenSplit))
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
@@ -352,7 +378,7 @@ struct ChartTile: View {
         }
         if let r = window.resetAt {
             let delta = max(0, r.timeIntervalSinceNow)
-            return L10n.tr("resets in %@", Duration.compact(delta))
+            return L10n.tr("resets in %@", Duration.countdown(delta))
         }
         return ""
     }
@@ -369,7 +395,7 @@ struct ChartTile: View {
             let delta = max(0, r.timeIntervalSinceNow)
             // Words, not glyphs (owner call, 1.7.2): "↻ 12m" read as
             // terminal shorthand; "12m 后重置" reads as product copy.
-            return String(format: L10n.tr("resets in %@"), Duration.compact(delta))
+            return String(format: L10n.tr("resets in %@"), Duration.countdown(delta))
         }
         return ""
     }

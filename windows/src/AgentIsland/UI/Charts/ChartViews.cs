@@ -661,7 +661,7 @@ public sealed class ChartTile : StackPanel
         {
             var delta = resetAt - DateTimeOffset.Now;
             if (delta < TimeSpan.Zero) delta = TimeSpan.Zero;
-            var compact = Core.Formatting.CompactDuration(delta);
+            var compact = Core.Formatting.Countdown(delta);
             return style == ChartStyle.Numeric
                 ? "↻ " + compact
                 : Localization.L10n.TrFormat("resets in {0}", compact);

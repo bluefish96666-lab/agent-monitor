@@ -164,6 +164,10 @@ public sealed class CostStore : INotifyPropertyChanged
             var tokens = (long)(monthTokens / 30.0 * (0.2 + random.NextDouble()));
             history.Add(new DailyTokenBucket(day, tokens, tokens / 10, tokens / 1_500_000.0));
         }
+        var cache = Math.Max(0, todayTokens - todayBillable);
+        var todaySplit = new TokenSplit(
+            todayBillable * 6 / 10, todayBillable - todayBillable * 6 / 10,
+            cache / 10, cache - cache / 10);
         return new ProviderCostSummary(
             todayDollars, todayTokens, todayBillable,
             monthDollars, monthTokens, monthBillable,
@@ -172,7 +176,8 @@ public sealed class CostStore : INotifyPropertyChanged
             new[] { new ModelSpend("claude-fable-5", todayTokens, todayBillable, todayDollars) },
             new[] { new ModelSpend("claude-fable-5", monthTokens, monthBillable, monthDollars) },
             history,
-            Array.Empty<string>());
+            Array.Empty<string>(),
+            todaySplit, todaySplit, todaySplit);
     }
 
     private void Raise(string name) => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));

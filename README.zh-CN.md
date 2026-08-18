@@ -131,7 +131,9 @@ Agent Monitor 把本机 Claude Code、Claude Desktop 和 Codex 的会话活动�
 
 可从 Claude、Codex、Gemini、Grok、Cursor 中选择最多两个常驻小岛。实时会话状态（工作中 / 卡住 / 轮到你）覆盖 Claude、Codex、Grok、Gemini；被选中的每一家都保留完整用量行，悬停看模型或产品明细，点击直达官方页面。需要本地已登录对应工具；未检测到登录就不会出现对应槽位或行
 
-成本、日历和报告由本机会话记录计算。各服务的额度与重置数据通过本地凭据存储访问服务方自有端点。
+成本、日历和报告由本机会话记录计算。各服务的额度与重置数据通过本地凭据存储访问服务方自有端点。Claude Code 和 Codex CLI 还会在同一行用量上显示本机 token 拆分（输入 / 输出 / 缓存 / 命中率），日志路径对齐 Tokei：`~/.claude/projects/**/*.jsonl` 与 `~/.codex/sessions/**/rollout-*.jsonl`，并按 message.id / fork rollout 去重。
+
+可选本机价：把 Tokei 形状的 `pricing_overrides.json` 放到 `~/.config/agentisland/pricing_overrides.json`（或设置 `AGENTISLAND_PRICING_OVERRIDES`）。内置价表已覆盖账本会碰到的 Claude / Codex 模型。
 
 Codex 多账号的机器可以把每个登录存成命名档案，在服务菜单里随时切换——还可选开启自动切换：当前账号额度读到用尽时，依据真实用量轮转到下一个档案。
 
@@ -252,7 +254,7 @@ flowchart LR
 
 <sub>基于各产品 2026 年 7 月的公开资料整理，欢迎提 issue 指正。</sub>
 
-方向（尚未上线）：本机 token 账本学 [Tokei](https://github.com/cclank/tokei)，额度看板清晰度学 CodexBar。详见 [docs/roadmap.md](docs/roadmap.md)。
+Claude / Codex 已上线：本机 token 账本算法学 [Tokei](https://github.com/cclank/tokei)（jsonl 解析 + message.id / fork 去重），额度看板清晰度学 CodexBar。未上线：热力图、项目页、年度回顾、菜单栏三档密度、以及更多供应商。详见 [docs/roadmap.md](docs/roadmap.md)。
 
 ## 隐私与安全
 

@@ -3,10 +3,9 @@ using AgentIsland.Cost;
 
 namespace AgentIsland.Tests;
 
-/// Pins the cf3fb8a accounting fixes: a token_count event whose
-/// total_token_usage (input, output) pair exactly matches the previous
-/// event is a replayed delta and must not double-bill; shrinking totals
-/// (compaction reset) and old lines without totals still count.
+/// Pins v3 watermark accounting: a token_count whose cumulative does
+/// not grow (replay or compaction shrink) bills nothing; old lines
+/// without totals still pass through.
 public static class CodexReplayGuardTests
 {
     public static void RunAll()
@@ -54,12 +53,12 @@ public static class CodexReplayGuardTests
                 BareEvent(20, 2),          // old CLI line without totals — counts
             });
             var events = CodexLogReader.ParseFile(path);
-            Expect(events.Count == 4, $"expected 4 billed events, got {events.Count}");
+            Expect(events.Count == 3, $"expected 3 billed events, got {events.Count}");
             var input = events.Sum(e => e.InputTokens);
             var output = events.Sum(e => e.OutputTokens);
-            Expect(input == 200, $"expected 200 input tokens (100+50+30+20), got {input}");
-            Expect(output == 20, $"expected 20 output tokens (10+5+3+2), got {output}");
-            Console.WriteLine("PASS replayed deltas skipped, resets and legacy lines kept");
+            Expect(input == 170, $"expected 170 input tokens (100+50+20), got {input}");
+            Expect(output == 17, $"expected 17 output tokens (10+5+2), got {output}");
+            Console.WriteLine("PASS replayed deltas skipped, compaction not billed, legacy kept");
         }
         finally
         {

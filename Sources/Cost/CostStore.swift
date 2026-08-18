@@ -181,7 +181,19 @@ final class CostStore: ObservableObject {
                 24, 31, 128, 44, 82, 76, 310, 122, 218, 236,
                 98, 64, 47, 286, 140, 205, 59, 276, 119, 48,
                 0, 86, 136, 154, 168, 148, 132, 94, 402, 211,
-            ], millionScale: 1_000_000)
+            ], millionScale: 1_000_000),
+            todaySplit: TokenSplit(
+                inputTokens: 12_674_400, outputTokens: 8_449_600,
+                cacheCreationTokens: 19_011_600, cacheReadTokens: 171_104_400
+            ),
+            recentSplit: TokenSplit(
+                inputTokens: 12_674_400, outputTokens: 8_449_600,
+                cacheCreationTokens: 19_011_600, cacheReadTokens: 171_104_400
+            ),
+            weekSplit: TokenSplit(
+                inputTokens: 65_280_000, outputTokens: 43_520_000,
+                cacheCreationTokens: 97_920_000, cacheReadTokens: 881_280_000
+            )
         )
         // Codex: evening-person pattern — flat all morning, light midday,
         // explodes 6pm-11pm. Single big surge contrasts Claude's two-peak day.
@@ -211,7 +223,19 @@ final class CostStore: ObservableObject {
                 12, 18, 24, 29, 37, 42, 51, 59, 66, 74,
                 83, 90, 99, 108, 117, 124, 136, 145, 157, 166,
                 175, 188, 201, 214, 228, 239, 254, 268, 282, 164,
-            ], millionScale: 1_000_000)
+            ], millionScale: 1_000_000),
+            todaySplit: TokenSplit(
+                inputTokens: 26_259_200, outputTokens: 6_564_800,
+                cacheCreationTokens: 0, cacheReadTokens: 131_296_000
+            ),
+            recentSplit: TokenSplit(
+                inputTokens: 26_259_200, outputTokens: 6_564_800,
+                cacheCreationTokens: 0, cacheReadTokens: 131_296_000
+            ),
+            weekSplit: TokenSplit(
+                inputTokens: 57_280_000, outputTokens: 14_320_000,
+                cacheCreationTokens: 0, cacheReadTokens: 286_400_000
+            )
         )
         self.lastUpdated = Date()
     }
@@ -270,6 +294,9 @@ final class CostStore: ObservableObject {
         var todayUnknown: [String] = []
         var monthUnknown: [String] = []
         var dailyTokens: [DailyTokenBucket]
+        var todaySplit: TokenSplit?
+        var recentSplit: TokenSplit?
+        var weekSplit: TokenSplit?
     }
 
     /// Full snapshot keyed by provider raw value. Replaces the fixed
@@ -296,7 +323,10 @@ final class CostStore: ObservableObject {
                 monthSeries: cost.month.series,
                 todayUnknown: cost.today.unknownModels,
                 monthUnknown: cost.month.unknownModels,
-                dailyTokens: cost.dailyTokens
+                dailyTokens: cost.dailyTokens,
+                todaySplit: cost.todaySplit,
+                recentSplit: cost.recentSplit,
+                weekSplit: cost.weekSplit
             )
         }
         let snap = CacheSnapshot(providers: entries, lastUpdated: lastUpdated)
@@ -322,7 +352,10 @@ final class CostStore: ObservableObject {
                                   series: entry.monthSeries,
                                   label: CostBucketing.currentMonthLabel(), error: nil,
                                   unknownModels: entry.monthUnknown),
-                dailyTokens: entry.dailyTokens
+                dailyTokens: entry.dailyTokens,
+                todaySplit: entry.todaySplit ?? .empty,
+                recentSplit: entry.recentSplit ?? .empty,
+                weekSplit: entry.weekSplit ?? .empty
             )
         }
         self.lastUpdated = snap.lastUpdated

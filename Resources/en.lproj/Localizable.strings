@@ -88,6 +88,7 @@
 "Refresh now" = "Refresh now";
 "Refreshing…" = "Refreshing…";
 "resets in %@" = "resets in %@";
+"in %@ · out %@ · cache %@ · %d%% hit" = "in %@ · out %@ · cache %@ · %d%% hit";
 "Resets in %@" = "Resets in %@";
 "Language changed" = "Language changed";
 "The new language applies now. A few date and number labels update after AgentIsland restarts." = "The new language applies now. A few date and number labels update after Agent Island restarts";

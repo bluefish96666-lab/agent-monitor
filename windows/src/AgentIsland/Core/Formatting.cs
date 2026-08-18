@@ -13,6 +13,24 @@ public static class Formatting
         return $"{(int)(seconds / 86400)}d";
     }
 
+    /// Two-unit countdown for the usage-row reset caption: "2h 14m",
+    /// "3d 5h". Single-unit below an hour so a soon reset still reads "12m".
+    public static string Countdown(TimeSpan span)
+    {
+        var seconds = Math.Max(0, span.TotalSeconds);
+        if (seconds < 60) return $"{(int)seconds}s";
+        if (seconds < 3600) return $"{(int)(seconds / 60)}m";
+        if (seconds < 86400)
+        {
+            var hours = (int)(seconds / 3600);
+            var minutes = (int)(seconds % 3600 / 60);
+            return minutes > 0 ? $"{hours}h {minutes}m" : $"{hours}h";
+        }
+        var days = (int)(seconds / 86400);
+        var hoursLeft = (int)(seconds % 86400 / 3600);
+        return hoursLeft > 0 ? $"{days}d {hoursLeft}h" : $"{days}d";
+    }
+
     /// The one percent readout in the app: a 0-1 fraction as whole points.
     ///
     /// Away-from-zero, not .NET's default banker's rounding. Swift's

@@ -10,7 +10,29 @@ public static class FormattingTests
     {
         RunCompactTokens();
         RunPercentInt();
+        RunCountdown();
         Console.WriteLine("FormattingTests GREEN");
+    }
+
+    private static void RunCountdown()
+    {
+        var cases = new (TimeSpan Span, string Expected)[]
+        {
+            (TimeSpan.FromSeconds(45), "45s"),
+            (TimeSpan.FromMinutes(12), "12m"),
+            (TimeSpan.FromHours(2) + TimeSpan.FromMinutes(14), "2h 14m"),
+            (TimeSpan.FromDays(3) + TimeSpan.FromHours(5), "3d 5h"),
+            (TimeSpan.FromHours(2), "2h"),
+        };
+        foreach (var (span, expected) in cases)
+        {
+            var actual = Formatting.Countdown(span);
+            if (actual != expected)
+            {
+                throw new Exception($"Countdown({span}) = \"{actual}\", expected \"{expected}\"");
+            }
+            Console.WriteLine($"PASS Countdown({span}) = {actual}");
+        }
     }
 
     /// Every percent readout in the app — tray tooltip, panel captions, report

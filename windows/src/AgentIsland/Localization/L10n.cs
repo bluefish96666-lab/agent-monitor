@@ -57,6 +57,7 @@ public static class L10n
         ["5h"] = "5小时",
         ["week"] = "周",
         ["resets in {0}"] = "{0} 后重置",
+        ["in {0} · out {1} · cache {2} · {3}% hit"] = "输入 {0} · 输出 {1} · 缓存 {2} · 命中 {3}%",
         ["Re-authenticate"] = "重新认证",
         ["waiting for login…"] = "等待登录…",
         ["Synced"] = "已同步",
