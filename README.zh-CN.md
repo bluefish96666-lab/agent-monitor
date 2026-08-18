@@ -252,6 +252,8 @@ flowchart LR
 
 <sub>基于各产品 2026 年 7 月的公开资料整理，欢迎提 issue 指正。</sub>
 
+方向（尚未上线）：本机 token 账本学 [Tokei](https://github.com/cclank/tokei)，额度看板清晰度学 CodexBar。详见 [docs/roadmap.md](docs/roadmap.md)。
+
 ## 隐私与安全
 
 - 无需 Agent Monitor 账号。
